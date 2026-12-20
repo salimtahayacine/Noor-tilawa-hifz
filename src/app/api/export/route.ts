@@ -1,18 +1,15 @@
 import { desc } from "drizzle-orm";
 import { db } from "@/db";
 import { members, sessions } from "@/db/schema";
-import { ensureSeed } from "@/lib/data";
+import { requireActor } from "@/lib/auth/actor";
+import { csvCell } from "@/lib/csv";
 import { formatRange } from "@/lib/quran";
 
 export const dynamic = "force-dynamic";
 
-function csvCell(value: string | number | null) {
-  const text = value === null ? "" : String(value);
-  return `"${text.replace(/"/g, '""')}"`;
-}
-
 export async function GET() {
-  await ensureSeed();
+  const guard = await requireActor();
+  if (!guard.ok) return guard.response;
   const [rows, memberRows] = await Promise.all([
     db.select().from(sessions).orderBy(desc(sessions.occurredAt)),
     db.select().from(members),
@@ -35,8 +32,8 @@ export async function GET() {
   return new Response(`\uFEFF${csv}`, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="cercle-noor-sessions-${new Date().toISOString().slice(0, 10)}".csv`,
-      "Cache-Control": "no-store",
+      "Content-Disposition": `attachment; filename="cercle-noor-sessions-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "Cache-Control": "private, no-store",
     },
   });
 }

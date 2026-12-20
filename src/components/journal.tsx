@@ -7,7 +7,7 @@ import { formatRange, normalizeSearch } from "@/lib/quran";
 import { useWorkspace } from "./workspace-provider";
 
 export function Journal() {
-  const { data, openSession, refresh, notify } = useWorkspace();
+  const { data, activeMemberId, isOwner, openSession, refresh, notify } = useWorkspace();
   const [member, setMember] = useState("all");
   const [kind, setKind] = useState("all");
   const [period, setPeriod] = useState("all");
@@ -86,7 +86,9 @@ export function Journal() {
                 <div className="mt-3 min-w-0 lg:mt-0"><a href={`/lire?surah=${session.startSurah}&verse=${session.startAyah}`} className="block truncate text-sm text-white/80 hover:text-[#d8b36a]">{formatRange(session.startSurah, session.startAyah, session.endSurah, session.endAyah)}</a>{session.note && <p className="mt-1.5 line-clamp-2 text-[11px] leading-5 text-white/35">{session.note}</p>}<div className="mt-2 flex gap-2 lg:hidden"><span className="text-[10px] text-white/35">{session.verseCount} versets · {session.minutes} min</span>{session.origin === "sample" && <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[8px] uppercase tracking-wider text-white/35">Exemple</span>}</div></div>
                 <div className="mt-3 flex items-center gap-2 lg:mt-0"><span className={`flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-semibold ${session.kind === "hifz" ? "bg-[#d8b36a]/10 text-[#d8b36a]" : "bg-[#8acdaa]/10 text-[#8acdaa]"}`}>{session.kind === "hifz" ? <Brain className="size-3" /> : <BookOpen className="size-3" />}{session.kind === "hifz" ? `Hifz${session.mastery ? ` · ${session.mastery}/5` : ""}` : "Tilawa"}</span>{session.origin === "sample" && <span className="hidden rounded-full bg-white/[0.06] px-2 py-1 text-[8px] uppercase text-white/30 xl:block">Exemple</span>}</div>
                 <span className="hidden text-xs text-white/50 lg:block">{session.verseCount}</span><span className="hidden text-xs font-semibold text-[#d8b36a] lg:block">+{session.points}</span>
-                <button onClick={() => setDeleteId(deleteId === session.id ? null : session.id)} className="absolute right-5 top-5 rounded-lg p-2 text-white/20 transition hover:bg-[#e68b72]/10 hover:text-[#e68b72] lg:static" aria-label={`Supprimer la session ${session.id}`}><Trash2 className="size-4" /></button>
+                {isOwner || session.memberId === activeMemberId
+                  ? <button onClick={() => setDeleteId(deleteId === session.id ? null : session.id)} className="absolute right-5 top-5 rounded-lg p-2 text-white/20 transition hover:bg-[#e68b72]/10 hover:text-[#e68b72] lg:static" aria-label={`Supprimer la session ${session.id}`}><Trash2 className="size-4" /></button>
+                  : <span className="hidden lg:block" aria-hidden="true" />}
                 <AnimatePresence>{deleteId === session.id && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden lg:col-span-7"><div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#e68b72]/20 bg-[#e68b72]/[0.06] p-3 sm:flex-row sm:items-center"><p className="flex-1 text-[11px] text-white/55">Supprimer cette session ? Les points associés seront retirés du classement.</p><button onClick={() => setDeleteId(null)} className="rounded-lg px-3 py-2 text-[10px] text-white/50 hover:bg-white/5"><X className="mr-1 inline size-3" /> Annuler</button><button disabled={deleting} onClick={() => void remove(session.id)} className="rounded-lg bg-[#b96750] px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50">{deleting ? <Loader2 className="mr-1 inline size-3 animate-spin" /> : <Trash2 className="mr-1 inline size-3" />} Confirmer</button></div></motion.div>}</AnimatePresence>
               </motion.article>
             ))}

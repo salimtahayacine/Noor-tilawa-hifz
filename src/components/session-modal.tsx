@@ -8,7 +8,6 @@ import { buildSessionValues, type SessionKind } from "@/lib/scoring";
 import type { DashboardData } from "@/lib/types";
 
 export type SessionDraft = {
-  memberId: number;
   kind: SessionKind;
   startSurah: number;
   startAyah: number;
@@ -36,6 +35,7 @@ export function SessionModal({
   onError: (message: string) => void;
 }) {
   const [form, setForm] = useState(draft);
+  const viewer = data.members.find((member) => member.id === data.viewer.memberId);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -90,7 +90,7 @@ export function SessionModal({
       const response = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, occurredAt: occurredAt.toISOString() }),
+        body: JSON.stringify({ ...form, occurredAt: occurredAt.toISOString() }), // l'auteur est déduit de la session par le serveur
       });
       const result = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Enregistrement impossible");
@@ -156,11 +156,13 @@ export function SessionModal({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="field-label">Participant
-              <select className="field-input" value={form.memberId} onChange={(event) => update("memberId", Number(event.target.value))}>
-                {data.members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
-              </select>
-            </label>
+            <div className="field-label">Participant
+              <p className="field-input flex items-center gap-2 !bg-[#e8e4da]/70 text-[#33493f]">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: viewer?.color }} />
+                <span className="truncate">{viewer?.name}</span>
+                <span className="ml-auto text-[11px] font-normal text-[#64776f]">vous</span>
+              </p>
+            </div>
             <label className="field-label">Date de la session
               <input className="field-input" type="date" required value={form.date} onChange={(event) => update("date", event.target.value)} />
             </label>

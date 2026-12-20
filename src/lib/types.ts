@@ -1,3 +1,4 @@
+import type { MemberRole } from "@/db/schema";
 import type { SessionKind } from "./scoring";
 
 export type Member = {
@@ -6,6 +7,7 @@ export type Member = {
   slug: string;
   color: string;
   weeklyGoal: number;
+  role: MemberRole;
 };
 
 export type WorkspaceSettings = {
@@ -75,6 +77,8 @@ export type TimelineEntry = {
 };
 
 export type DashboardData = {
+  /** Le membre connecté (déduit de la session par le serveur, jamais choisi dans le navigateur). */
+  viewer: { memberId: number; role: MemberRole };
   settings: WorkspaceSettings;
   members: MemberStats[];
   sessions: SessionEntry[];

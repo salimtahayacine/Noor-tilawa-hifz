@@ -1,28 +1,32 @@
 import { db } from "@/db";
 import { readingProgress } from "@/db/schema";
+import { asInteger, jsonError, jsonOk, readJson } from "@/lib/api";
+import { requireActor } from "@/lib/auth/actor";
 import { getSurah } from "@/lib/quran";
 
 export async function POST(request: Request) {
+  const guard = await requireActor(request);
+  if (!guard.ok) return guard.response;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const memberId = Number(body.memberId);
-    const surah = Number(body.surah);
-    const ayah = Number(body.ayah);
-    const chapter = getSurah(surah);
-    if (!Number.isInteger(memberId) || !chapter || !Number.isInteger(ayah) || ayah < 1 || ayah > chapter.verses) {
-      return Response.json({ error: "Cette position de lecture est invalide." }, { status: 400 });
+    const body = await readJson(request);
+    if (!body) return jsonError("Requête invalide.", 400);
+    const surah = asInteger(body.surah);
+    const ayah = asInteger(body.ayah);
+    const chapter = surah === null ? undefined : getSurah(surah);
+    if (!chapter || ayah === null || ayah < 1 || ayah > chapter.verses) {
+      return jsonError("Cette position de lecture est invalide.", 400);
     }
     const [saved] = await db
       .insert(readingProgress)
-      .values({ memberId, surah, ayah, updatedAt: new Date() })
+      .values({ memberId: guard.actor.id, surah: surah as number, ayah, updatedAt: new Date() })
       .onConflictDoUpdate({
         target: readingProgress.memberId,
-        set: { surah, ayah, updatedAt: new Date() },
+        set: { surah: surah as number, ayah, updatedAt: new Date() },
       })
       .returning();
-    return Response.json({ progress: saved });
+    return jsonOk({ progress: saved });
   } catch (error) {
     console.error("Progress error", error);
-    return Response.json({ error: "La reprise de lecture n’a pas pu être enregistrée." }, { status: 500 });
+    return jsonError("La reprise de lecture n’a pas pu être enregistrée.", 500);
   }
 }

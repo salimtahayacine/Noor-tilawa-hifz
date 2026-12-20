@@ -1,15 +1,13 @@
-import { db } from "@/db";
-import { sql } from "drizzle-orm";
-import { ensureSeed } from "@/lib/data";
+import { databaseReady } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
+/** Sonde publique minimale : ne révèle aucune donnée, seulement « la base répond ». */
 export async function GET() {
   try {
-    await db.execute(sql`select 1`);
-    await ensureSeed();
-    return Response.json({ ok: true });
+    await databaseReady();
+    return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return Response.json({ ok: false }, { status: 500 });
+    return Response.json({ ok: false }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

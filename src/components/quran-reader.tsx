@@ -273,7 +273,7 @@ export function QuranReader({ initialSurah, initialAyah }: { initialSurah: numbe
       const response = await fetch(existing ? `/api/bookmarks/${existing.id}` : "/api/bookmarks", {
         method: existing ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: existing ? undefined : JSON.stringify({ memberId: activeMemberId, surah: surahId, ayah, label: "" }),
+        body: existing ? undefined : JSON.stringify({ surah: surahId, ayah, label: "" }),
       });
       const result = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Action impossible");
@@ -287,7 +287,7 @@ export function QuranReader({ initialSurah, initialAyah }: { initialSurah: numbe
   async function saveProgress() {
     setSavingProgress(true);
     try {
-      const response = await fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memberId: activeMemberId, surah: surahId, ayah: selectedAyah }) });
+      const response = await fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ surah: surahId, ayah: selectedAyah }) });
       if (!response.ok) throw new Error("La position n’a pas pu être enregistrée");
       await refresh();
       notify(`Reprise enregistrée : ${meta.name} · ${selectedAyah}.`);

@@ -1,0 +1,20 @@
+# dépendances
+node_modules/
+
+# build Next.js / Vercel
+.next/
+out/
+build/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+
+# variables d'environnement : ne JAMAIS committer les vraies valeurs
+.env
+.env.*
+!.env.example
+
+# divers
+.DS_Store
+npm-debug.log*
+coverage/

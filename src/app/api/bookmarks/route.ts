@@ -1,28 +1,34 @@
 import { db } from "@/db";
 import { bookmarks } from "@/db/schema";
+import { asInteger, asText, jsonError, jsonOk, readJson } from "@/lib/api";
+import { requireActor } from "@/lib/auth/actor";
 import { getSurah } from "@/lib/quran";
 
 export async function POST(request: Request) {
+  const guard = await requireActor(request);
+  if (!guard.ok) return guard.response;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const memberId = Number(body.memberId);
-    const surah = Number(body.surah);
-    const ayah = Number(body.ayah);
-    const chapter = getSurah(surah);
-    if (!Number.isInteger(memberId) || !chapter || !Number.isInteger(ayah) || ayah < 1 || ayah > chapter.verses) {
-      return Response.json({ error: "Ce repère de verset est invalide." }, { status: 400 });
+    const body = await readJson(request);
+    if (!body) return jsonError("Requête invalide.", 400);
+    const surah = asInteger(body.surah);
+    const ayah = asInteger(body.ayah);
+    const chapter = surah === null ? undefined : getSurah(surah);
+    if (!chapter || ayah === null || ayah < 1 || ayah > chapter.verses) {
+      return jsonError("Ce repère de verset est invalide.", 400);
     }
+    const label = asText(body.label, 240);
+    // memberId vient de la session, pas du corps de la requête.
     const [saved] = await db
       .insert(bookmarks)
-      .values({ memberId, surah, ayah, label: String(body.label ?? "").trim().slice(0, 240) })
+      .values({ memberId: guard.actor.id, surah: surah as number, ayah, label })
       .onConflictDoUpdate({
         target: [bookmarks.memberId, bookmarks.surah, bookmarks.ayah],
-        set: { label: String(body.label ?? "").trim().slice(0, 240), updatedAt: new Date() },
+        set: { label, updatedAt: new Date() },
       })
       .returning();
-    return Response.json({ bookmark: saved }, { status: 201 });
+    return jsonOk({ bookmark: saved }, 201);
   } catch (error) {
     console.error("Bookmark error", error);
-    return Response.json({ error: "Le marque-page n’a pas pu être enregistré." }, { status: 500 });
+    return jsonError("Le marque-page n’a pas pu être enregistré.", 500);
   }
 }

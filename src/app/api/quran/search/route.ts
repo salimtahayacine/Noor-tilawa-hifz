@@ -1,3 +1,5 @@
+import { requireActor } from "@/lib/auth/actor";
+
 export const dynamic = "force-dynamic";
 
 type SearchResult = {
@@ -8,6 +10,9 @@ type SearchResult = {
 };
 
 export async function GET(request: Request) {
+  // Évite de transformer le site en proxy ouvert vers quran.com.
+  const guard = await requireActor();
+  if (!guard.ok) return guard.response;
   const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   if (query.length < 2 || query.length > 100) {
     return Response.json({ results: [], total: 0 });
