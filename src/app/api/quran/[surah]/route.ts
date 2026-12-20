@@ -1,3 +1,4 @@
+import { requireActor } from "@/lib/auth/actor";
 import { getLocalChapter } from "@/lib/quran-fallback";
 import type { QuranChapterPayload, QuranVerse } from "@/lib/types";
 
@@ -60,6 +61,8 @@ async function getAudio(surah: number) {
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ surah: string }> }) {
+  const guard = await requireActor();
+  if (!guard.ok) return guard.response;
   const { surah: rawSurah } = await params;
   const surah = Number(rawSurah);
   if (!Number.isInteger(surah) || surah < 1 || surah > 114) {

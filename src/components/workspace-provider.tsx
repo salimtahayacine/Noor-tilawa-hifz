@@ -6,14 +6,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { DashboardData, MemberStats } from "@/lib/types";
 import type { SessionKind } from "@/lib/scoring";
 import { SessionModal, type SessionDraft } from "./session-modal";
+import { hardNavigate } from "@/lib/navigation";
 
 type Toast = { id: number; message: string; tone: "success" | "error" };
 
 type WorkspaceContextValue = {
   data: DashboardData;
+  /** Le membre connecté (imposé par le serveur). */
   activeMember: MemberStats;
   activeMemberId: number;
-  setActiveMemberId: (id: number) => void;
+  isOwner: boolean;
   refresh: () => Promise<void>;
   isRefreshing: boolean;
   isLive: boolean;
@@ -21,11 +23,12 @@ type WorkspaceContextValue = {
   notify: (message: string, tone?: "success" | "error") => void;
 };
 
+export const SYNC_INTERVAL_MS = 15_000;
+
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ initialData, children }: { initialData: DashboardData; children: ReactNode }) {
   const [data, setData] = useState(initialData);
-  const [activeMemberId, setActiveMemberIdState] = useState(initialData.members[0]?.id ?? 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLive, setIsLive] = useState(true);
   const [draft, setDraft] = useState<SessionDraft | null>(null);
@@ -42,6 +45,9 @@ export function WorkspaceProvider({ initialData, children }: { initialData: Dash
     setIsRefreshing(true);
     try {
       const response = await fetch("/api/dashboard", { cache: "no-store" });
+      // Session expirée ou retrait du cercle : on repart de zéro plutôt que d'afficher des données périmées.
+      if (response.status === 401) hardNavigate("/login");
+      if (response.status === 403) hardNavigate("/rejoindre");
       if (!response.ok) throw new Error("Synchronisation impossible");
       const next = (await response.json()) as DashboardData;
       setData(next);
@@ -54,25 +60,19 @@ export function WorkspaceProvider({ initialData, children }: { initialData: Dash
   }, []);
 
   useEffect(() => {
-    const saved = Number(window.localStorage.getItem("noor-active-member"));
-    if (saved && initialData.members.some((member) => member.id === saved)) setActiveMemberIdState(saved);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
-    }, 8000);
+    }, SYNC_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [initialData.members, refresh]);
+  }, [refresh]);
 
-  const setActiveMemberId = useCallback((id: number) => {
-    setActiveMemberIdState(id);
-    window.localStorage.setItem("noor-active-member", String(id));
-  }, []);
-
-  const activeMember = data.members.find((member) => member.id === activeMemberId) ?? data.members[0];
+  // Le membre actif vient du serveur (session vérifiée) : plus de choix possible dans le navigateur.
+  const activeMemberId = data.viewer.memberId;
+  const activeMember = data.members.find((member) => member.id === activeMemberId);
   const openSession = useCallback((partial: Partial<SessionDraft> = {}) => {
     const today = new Date();
     const localDate = `${today.getFullYear()}-${`${today.getMonth() + 1}`.padStart(2, "0")}-${`${today.getDate()}`.padStart(2, "0")}`;
     setDraft({
-      memberId: activeMember?.id ?? 0,
       kind: "tilawa" as SessionKind,
       startSurah: 1,
       startAyah: 1,
@@ -84,19 +84,19 @@ export function WorkspaceProvider({ initialData, children }: { initialData: Dash
       date: localDate,
       ...partial,
     });
-  }, [activeMember?.id]);
+  }, []);
 
   const value = useMemo<WorkspaceContextValue>(() => ({
     data,
     activeMember: activeMember ?? initialData.members[0],
-    activeMemberId: activeMember?.id ?? activeMemberId,
-    setActiveMemberId,
+    activeMemberId,
+    isOwner: data.viewer.role === "owner",
     refresh,
     isRefreshing,
     isLive,
     openSession,
     notify,
-  }), [data, activeMember, initialData.members, activeMemberId, setActiveMemberId, refresh, isRefreshing, isLive, openSession, notify]);
+  }), [data, activeMember, initialData.members, activeMemberId, refresh, isRefreshing, isLive, openSession, notify]);
 
   if (!activeMember) return null;
 

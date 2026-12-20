@@ -98,7 +98,7 @@ function LiveBoard() {
           );
         })}
       </div>
-      <p className="relative mt-4 text-center text-[10px] text-white/35">Les points se mettent à jour après chaque session et toutes les 8 secondes.</p>
+      <p className="relative mt-4 text-center text-[10px] text-white/35">Les points se mettent à jour après chaque session et toutes les 15 secondes.</p>
     </motion.div>
   );
 }
